@@ -1,4 +1,4 @@
-　<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
@@ -314,10 +314,42 @@
     }
     .bar-val { width: 54px; text-align: right; color: var(--sub); font-size: 11px; flex-shrink: 0; }
 
-    .map-wrap { overflow-x: auto; }
-    .map-table { border-collapse: separate; border-spacing: 2px; font-size: 9px; }
-    .map-table th { color: var(--muted); padding: 1px; font-weight: 700; }
-    .map-cell { width: 12px; height: 12px; border-radius: 2px; background: #17213e; }
+    /* 縦横入替（縦：直近20回 / 横：数字01〜31）用スタイル */
+    .map-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+    .map-table {
+      border-collapse: separate;
+      border-spacing: 3px;
+      font-size: 10px;
+      width: max-content;
+    }
+    .map-table th {
+      color: var(--muted);
+      padding: 2px 3px;
+      font-weight: 800;
+      text-align: center;
+    }
+    .map-table th.round-hdr,
+    .map-table td.round-cell {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: var(--bg-card);
+      color: var(--sub);
+      font-weight: 800;
+      text-align: right;
+      padding-right: 6px;
+      white-space: nowrap;
+    }
+    .map-cell {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: #17213e;
+    }
     .map-cell.hit { background: var(--gold); }
     .map-cell.bhit { background: var(--pink); }
 
@@ -484,7 +516,7 @@
 
       <div class="card">
         <div class="eyebrow">RECENT 20 DRAWS</div>
-        <h2>直近20回の出目マップ</h2>
+        <h2>直近20回の出目マップ（縦：回 / 横：01〜31）</h2>
         <div id="mapBox" class="map-wrap"></div>
         <div class="stat-n" style="margin-top:6px;">金色 = 本数字 / ピンク = ボーナス数字</div>
       </div>
@@ -509,7 +541,7 @@
       { round: 3, main: [1, 8, 10, 24, 31], bonus: 6 },
       { round: 4, main: [3, 9, 14, 22, 29], bonus: 19 }
     ];
-    var spanMode = "all"; // "all" | "100" | "30"
+    var spanMode = "all";
     var mode = "balance";
     var includeBonusWeight = false;
     var seed = 1;
@@ -637,434 +669,4 @@
 
       var r20Start = Math.max(0, list.length - 20);
       for (var r = 0; r < list.length; r++) {
-        var rec = list[r];
-        var row = rec.main || [];
-        var bNum = rec.bonus;
-        var sum = 0;
-
-        for (var k = 0; k < row.length; k++) {
-          var v = row[k];
-          if (v >= 1 && v <= 31) {
-            freq[v] += 1;
-            lastIdx[v] = r;
-            if (r >= r20Start) r20[v] += 1;
-            sum += v;
-          }
-          for (var m = k + 1; m < row.length; m++) {
-            var aNum = row[k] < row[m] ? row[k] : row[m];
-            var bPair = row[k] < row[m] ? row[m] : row[k];
-            var key = p2(aNum) + "-" + p2(bPair);
-            pairs[key] = (pairs[key] || 0) + 1;
-          }
-        }
-
-        if (bNum >= 1 && bNum <= 31) {
-          bonusFreq[bNum] += 1;
-        }
-        sums.push(sum);
-      }
-
-      var gap = [];
-      var scores = [];
-      var maxFreq = 1;
-      var maxBonus = 0;
-      var maxBonusNum = null;
-      var maxGap = 0;
-      var maxGapNum = 1;
-
-      for (var n = 1; n <= 31; n++) {
-        if (freq[n] > maxFreq) maxFreq = freq[n];
-        if (bonusFreq[n] > maxBonus) {
-          maxBonus = bonusFreq[n];
-          maxBonusNum = n;
-        }
-      }
-
-      for (var num = 1; num <= 31; num++) {
-        var g = (lastIdx[num] === -1) ? total : (list.length - 1 - lastIdx[num]);
-        gap[num] = g;
-        if (g > maxGap) {
-          maxGap = g;
-          maxGapNum = num;
-        }
-        var avgInt = freq[num] > 0 ? (total / freq[num]) : total;
-        var dueRatio = avgInt > 0 ? (g / avgInt) : 0;
-        var bBonusAdd = (includeBonusWeight && maxBonus > 0) ? Math.round((bonusFreq[num] / maxBonus) * 12) : 0;
-        scores[num] = Math.round(
-          (freq[num] / maxFreq) * 45 +
-          Math.min(25, (r20[num] / 5) * 25) +
-          Math.min(30, dueRatio * 15) +
-          bBonusAdd
-        );
-      }
-
-      var order = [];
-      for (var x = 1; x <= 31; x++) order.push(x);
-      order.sort(function(a, b) { return scores[b] - scores[a] || freq[b] - freq[a] || a - b; });
-
-      var rankOf = [];
-      for (var idx = 0; idx < order.length; idx++) rankOf[order[idx]] = idx + 1;
-
-      sums.sort(function(a, b) { return a - b; });
-      var mid = Math.floor(sums.length / 2);
-      var median = sums.length === 0 ? 0 : (sums.length % 2 === 0 ? Math.round((sums[mid - 1] + sums[mid]) / 2) : sums[mid]);
-      var lowBand = sums[Math.floor(sums.length * 0.2)] || 0;
-      var highBand = sums[Math.floor(sums.length * 0.8)] || 0;
-
-      var pairArr = [];
-      for (var pKey in pairs) {
-        if (pairs.hasOwnProperty(pKey)) pairArr.push({ pair: pKey, cnt: pairs[pKey] });
-      }
-      pairArr.sort(function(a, b) { return b.cnt - a.cnt; });
-
-      var bonusArr = [];
-      for (var bn = 1; bn <= 31; bn++) {
-        bonusArr.push({ num: bn, cnt: bonusFreq[bn] });
-      }
-      bonusArr.sort(function(a, b) { return b.cnt - a.cnt || a.num - b.num; });
-
-      return {
-        total: list.length,
-        freq: freq,
-        bonusFreq: bonusFreq,
-        maxBonus: maxBonus,
-        maxBonusNum: maxBonusNum,
-        topBonus: bonusArr.slice(0, 8),
-        gap: gap,
-        r20: r20,
-        scores: scores,
-        order: order,
-        rankOf: rankOf,
-        maxGap: maxGap,
-        maxGapNum: maxGapNum,
-        median: median,
-        lowBand: lowBand,
-        highBand: highBand,
-        topPairs: pairArr.slice(0, 8)
-      };
-    }
-
-    function pickSet(st, idx, sVal) {
-      var out = [];
-      for (var a = 0; a < axis.length && out.length < 5; a++) {
-        if (excl.indexOf(axis[a]) === -1 && out.indexOf(axis[a]) === -1) out.push(axis[a]);
-      }
-      var list = [];
-      for (var n = 1; n <= 31; n++) {
-        if (excl.indexOf(n) !== -1 || out.indexOf(n) !== -1) continue;
-        var w = 15 + st.scores[n];
-        if (mode === "hot") w = 10 + st.freq[n] * 0.6 + st.r20[n] * 12 + (includeBonusWeight ? st.bonusFreq[n] * 4 : 0);
-        if (mode === "cold") w = 10 + st.gap[n] * 5;
-        var rnd = Math.abs(Math.sin(n * 13.1 + idx * 27.3 + sVal * 19.7));
-        list.push({ n: n, w: w * (0.5 + rnd) });
-      }
-      list.sort(function(a, b) { return b.w - a.w; });
-      for (var i = 0; i < list.length && out.length < 5; i++) {
-        if (out.indexOf(list[i].n) === -1) out.push(list[i].n);
-      }
-      out.sort(function(a, b) { return a - b; });
-      return out.slice(0, 5);
-    }
-
-    function drawCombos() {
-      seed += 1;
-      var active = getActiveDraws();
-      var st = analyzeDraws(active);
-      var labels = [["A", "本命"], ["B", "2口目"], ["C", "3口目"], ["D", "4口目"], ["E", "5口目"]];
-      var html = "";
-
-      for (var i = 0; i < labels.length; i++) {
-        var nums = pickSet(st, i + 1, seed);
-        var sum = 0;
-        var odd = 0;
-        var consec = 0;
-
-        html += '<div class="pred-row"><div style="font-size:13px;font-weight:900;color:var(--gold);">' + labels[i][0] + ' <span style="color:var(--sub);font-size:11px;">' + labels[i][1] + '</span></div><div class="balls">';
-        for (var j = 0; j < nums.length; j++) {
-          var v = nums[j];
-          sum += v;
-          if (v % 2 === 1) odd += 1;
-          if (j > 0 && nums[j] === nums[j - 1] + 1) consec += 1;
-          html += '<div class="ball ' + bColor(v) + '">' + p2(v) + '</div>';
-        }
-        html += '</div><div class="tags"><span class="tag">合計 ' + sum + '</span><span class="tag">奇数' + odd + ':偶数' + (5 - odd) + '</span>';
-        if (consec > 0) html += '<span class="tag">連番 ' + consec + '組</span>';
-        html += '</div></div>';
-      }
-
-      document.getElementById("combos").innerHTML = html;
-    }
-
-    function tapTile(n) {
-      var ei = excl.indexOf(n);
-      var ai = axis.indexOf(n);
-      if (ei !== -1) excl.splice(ei, 1);
-      else if (ai !== -1) { axis.splice(ai, 1); excl.push(n); }
-      else if (axis.length < 3) axis.push(n);
-      else excl.push(n);
-      drawGrid();
-      drawCombos();
-    }
-
-    function drawGrid() {
-      var active = getActiveDraws();
-      var st = analyzeDraws(active);
-      var axTxt = axis.length > 0 ? axis.map(p2).join(", ") : "なし";
-      var exTxt = excl.length > 0 ? excl.map(p2).join(", ") : "なし";
-      document.getElementById("axInfo").textContent = "軸 (" + axis.length + "/3): " + axTxt + " / 除外: " + exTxt;
-
-      var html = "";
-      for (var n = 1; n <= 31; n++) {
-        var cls = "tile";
-        if (axis.indexOf(n) !== -1) cls += " ax";
-        else if (excl.indexOf(n) !== -1) cls += " ex";
-        html += '<div class="' + cls + '" data-n="' + n + '">';
-        html += '<div class="tile-n">' + p2(n) + '</div>';
-        html += '<div class="tile-r">' + st.rankOf[n] + '位</div>';
-        html += '<div class="tile-s">' + st.scores[n] + '</div>';
-        html += '</div>';
-      }
-      var gridEl = document.getElementById("grid31");
-      gridEl.innerHTML = html;
-      var tiles = gridEl.querySelectorAll(".tile");
-      for (var t = 0; t < tiles.length; t++) {
-        tiles[t].addEventListener("click", function() {
-          tapTile(Number(this.getAttribute("data-n")));
-        });
-      }
-    }
-
-    function drawHeaderAndLatest() {
-      var active = getActiveDraws();
-      var spText = getSpanText();
-      document.getElementById("spanLabel").textContent = spText;
-      document.getElementById("heroSpanText").textContent = spText;
-      document.getElementById("heroTotal").textContent = String(active.length);
-
-      var latest = draws[draws.length - 1] || { round: 0, main: [], bonus: null };
-      document.getElementById("latestRound").textContent = "第" + latest.round + "回";
-      document.getElementById("nextRound").textContent = "第" + (latest.round + 1) + "回";
-
-      var bHtml = "";
-      var mList = latest.main || [];
-      for (var i = 0; i < mList.length; i++) {
-        var v = mList[i];
-        bHtml += '<div class="ball-box"><div class="ball ' + bColor(v) + '">' + p2(v) + '</div><div class="ball-sub">本数字</div></div>';
-      }
-      if (latest.bonus >= 1 && latest.bonus <= 31) {
-        bHtml += '<div class="ball-box"><div class="ball bonus">' + p2(latest.bonus) + '</div><div class="ball-sub" style="color:var(--pink);">ボーナス</div></div>';
-      }
-      document.getElementById("latestBalls").innerHTML = bHtml;
-    }
-
-    function drawAnalysis() {
-      var active = getActiveDraws();
-      var st = analyzeDraws(active);
-      var spText = getSpanText();
-
-      document.getElementById("aSpanTitle").textContent = spText;
-      document.getElementById("sCount").textContent = st.total + "回";
-
-      var mostNum = st.order[0] || 1;
-      document.getElementById("sMost").textContent = p2(mostNum);
-      document.getElementById("sMostSub").textContent = "(" + st.freq[mostNum] + "回)";
-
-      document.getElementById("sMedian").textContent = String(st.median);
-      document.getElementById("sRange").textContent = "中心帯 " + st.lowBand + "〜" + st.highBand;
-
-      if (st.maxBonusNum !== null) {
-        document.getElementById("sBonusMost").textContent = p2(st.maxBonusNum);
-        document.getElementById("sBonusSub").textContent = "(" + st.maxBonus + "回)";
-      } else {
-        document.getElementById("sBonusMost").textContent = "--";
-        document.getElementById("sBonusSub").textContent = "(データなし)";
-      }
-
-      document.getElementById("sGap").textContent = p2(st.maxGapNum);
-      document.getElementById("sGapSub").textContent = "(" + st.maxGap + "回連続)";
-
-      // 本数字 TOP10
-      var byFreq = [];
-      for (var n = 1; n <= 31; n++) byFreq.push({ num: n, cnt: st.freq[n] });
-      byFreq.sort(function(a, b) { return b.cnt - a.cnt || a.num - b.num; });
-      var maxF = byFreq.length > 0 && byFreq[0].cnt > 0 ? byFreq[0].cnt : 1;
-
-      var rHtml = "";
-      for (var i = 0; i < 10; i++) {
-        var item = byFreq[i];
-        var pct = Math.round((item.cnt / maxF) * 100);
-        rHtml += '<div class="bar-row"><div class="bar-lbl">' + (i + 1) + '位 ' + p2(item.num) + '</div><div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div><div class="bar-val">' + item.cnt + '回</div></div>';
-      }
-      document.getElementById("rankList").innerHTML = rHtml;
-
-      // ボーナス数字 TOP8
-      var maxB = st.maxBonus > 0 ? st.maxBonus : 1;
-      var bHtml = "";
-      for (var b = 0; b < st.topBonus.length; b++) {
-        var bItem = st.topBonus[b];
-        var bPct = Math.round((bItem.cnt / maxB) * 100);
-        bHtml += '<div class="bar-row"><div class="bar-lbl" style="color:var(--pink);">' + (b + 1) + '位 ' + p2(bItem.num) + '</div><div class="bar-track"><div class="bar-fill bonus" style="width:' + bPct + '%;"></div></div><div class="bar-val">' + bItem.cnt + '回</div></div>';
-      }
-      document.getElementById("bonusRankList").innerHTML = bHtml;
-
-      // ご無沙汰 TOP6
-      var dueArr = [];
-      for (var d = 1; d <= 31; d++) dueArr.push({ num: d, g: st.gap[d] });
-      dueArr.sort(function(a, b) { return b.g - a.g || a.num - b.num; });
-      var dHtml = "";
-      for (var k = 0; k < 6; k++) {
-        dHtml += '<div class="ball-box"><div class="ball sm ' + bColor(dueArr[k].num) + '">' + p2(dueArr[k].num) + '</div><div class="ball-sub">' + dueArr[k].g + '回前</div></div>';
-      }
-      document.getElementById("dueList").innerHTML = dHtml;
-
-      // ペア TOP8
-      var pHtml = "";
-      for (var p = 0; p < st.topPairs.length; p++) {
-        var pr = st.topPairs[p];
-        pHtml += '<div class="bar-row"><div class="bar-lbl">' + (p + 1) + '位 ' + pr.pair + '</div><div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, pr.cnt * 3) + '%;"></div></div><div class="bar-val">' + pr.cnt + '回</div></div>';
-      }
-      document.getElementById("pairList").innerHTML = pHtml;
-
-      // 直近20回出目マップ
-      var r20List = active.slice(Math.max(0, active.length - 20));
-      var mHtml = '<table class="map-table"><thead><tr><th>数</th>';
-      for (var c = 0; c < r20List.length; c++) {
-        mHtml += '<th>' + (String(r20List[c].round || (c + 1)).slice(-2)) + '</th>';
-      }
-      mHtml += '</tr></thead><tbody>';
-      for (var numRow = 1; numRow <= 31; numRow++) {
-        mHtml += '<tr><th>' + p2(numRow) + '</th>';
-        for (var col = 0; col < r20List.length; col++) {
-          var recC = r20List[col];
-          var isMain = (recC.main || []).indexOf(numRow) !== -1;
-          var isBonus = recC.bonus === numRow;
-          var cellCls = "map-cell";
-          if (isMain) cellCls += " hit";
-          else if (isBonus) cellCls += " bhit";
-          mHtml += '<td><div class="' + cellCls + '"></div></td>';
-        }
-        mHtml += '</tr>';
-      }
-      mHtml += '</tbody></table>';
-      document.getElementById("mapBox").innerHTML = mHtml;
-    }
-
-    function drawHistory() {
-      var active = getActiveDraws();
-      document.getElementById("hSpanTitle").textContent = getSpanText();
-      var slice = active.slice(Math.max(0, active.length - 30)).reverse();
-      var html = "";
-      for (var i = 0; i < slice.length; i++) {
-        var rec = slice[i];
-        html += '<div class="hist-row"><div style="font-size:12px;font-weight:800;color:var(--sub);width:68px;flex-shrink:0;">第' + rec.round + '回</div><div class="balls" style="margin-top:0;gap:5px;">';
-        var mList = rec.main || [];
-        for (var j = 0; j < mList.length; j++) {
-          html += '<div class="ball sm ' + bColor(mList[j]) + '">' + p2(mList[j]) + '</div>';
-        }
-        if (rec.bonus >= 1 && rec.bonus <= 31) {
-          html += '<div class="ball sm bonus">' + p2(rec.bonus) + '</div>';
-        }
-        html += '</div></div>';
-      }
-      document.getElementById("histList").innerHTML = html;
-    }
-
-    function runBacktest() {
-      if (!draws || draws.length < 10) {
-        document.getElementById("testOut").textContent = "検証に必要な過去データが不足しています。";
-        return;
-      }
-      var targetCount = Math.min(52, draws.length - 1);
-      var startIdx = draws.length - targetCount;
-      var hit3Plus = 0;
-      var totalHits = 0;
-
-      for (var idx = startIdx; idx < draws.length; idx++) {
-        var past = draws.slice(0, idx);
-        var st = analyzeDraws(past);
-        var pred = pickSet(st, 1, idx + 10);
-        var actual = draws[idx].main || [];
-        var c = 0;
-        for (var i = 0; i < pred.length; i++) {
-          if (actual.indexOf(pred[i]) !== -1) c += 1;
-        }
-        totalHits += c;
-        if (c >= 3) hit3Plus += 1;
-      }
-
-      var avg = (totalHits / targetCount).toFixed(2);
-      document.getElementById("testOut").innerHTML =
-        '直近<strong style="color:var(--text);">' + targetCount + '回</strong>検証：平均一致数 <strong style="color:var(--gold);">' + avg + '個</strong> / 3個以上一致 <strong style="color:var(--teal);">' + hit3Plus + '回</strong>';
-    }
-
-    function updateAllUI() {
-      drawHeaderAndLatest();
-      drawGrid();
-      drawCombos();
-      if (document.getElementById("vAnalysis").style.display !== "none") drawAnalysis();
-      if (document.getElementById("vHistory").style.display !== "none") drawHistory();
-    }
-
-    function loadData(force) {
-      msgBox("データを読み込み中...", false);
-      var url = SRC_URL + (force ? ("?t=" + Date.now()) : "");
-      fetch(url)
-        .then(function(res) {
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          return res.json();
-        })
-        .then(function(json) {
-          var arr = Array.isArray(json) ? json : (json.draws || json.data || []);
-          var parsed = [];
-          var hasBonus = false;
-          for (var i = 0; i < arr.length; i++) {
-            var norm = normalizeRecord(arr[i], i);
-            if (norm && norm.main.length >= 5) {
-              parsed.push(norm);
-              if (norm.bonus !== null) hasBonus = true;
-            }
-          }
-          if (parsed.length === 0) throw new Error("有効な抽選データが見つかりません");
-          rawRecords = json;
-          draws = parsed;
-          updateAllUI();
-          msgBox(
-            "データ読込完了：" + draws.length + "回分（ボーナスデータ：" + (hasBonus ? "あり" : "未検出") + "）",
-            !hasBonus
-          );
-        })
-        .catch(function(err) {
-          updateAllUI();
-          msgBox("外部データ読込エラー（サンプル表示中）: " + err.message, true);
-        });
-    }
-
-    document.getElementById("bBrand").addEventListener("click", function() { showPage("predict"); });
-    document.getElementById("tPredict").addEventListener("click", function() { showPage("predict"); });
-    document.getElementById("tAnalysis").addEventListener("click", function() { showPage("analysis"); });
-    document.getElementById("tHistory").addEventListener("click", function() { showPage("history"); });
-
-    document.getElementById("pAll").addEventListener("click", function() { setSpan("all"); });
-    document.getElementById("p100").addEventListener("click", function() { setSpan("100"); });
-    document.getElementById("p30").addEventListener("click", function() { setSpan("30"); });
-
-    document.getElementById("mBalance").addEventListener("click", function() { setMode("balance"); });
-    document.getElementById("mHot").addEventListener("click", function() { setMode("hot"); });
-    document.getElementById("mCold").addEventListener("click", function() { setMode("cold"); });
-    document.getElementById("bBonusW").addEventListener("click", toggleBonusWeight);
-
-    document.getElementById("bGen").addEventListener("click", drawCombos);
-    document.getElementById("bClr").addEventListener("click", function() {
-      axis = [];
-      excl = [];
-      drawGrid();
-      drawCombos();
-    });
-    document.getElementById("bSync").addEventListener("click", function() { loadData(true); });
-    document.getElementById("bRunTest").addEventListener("click", runBacktest);
-
-    updateAllUI();
-    loadData(false);
-  </script>
-</body>
-</html>
+      
