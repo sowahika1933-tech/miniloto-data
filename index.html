@@ -668,8 +668,24 @@
       }
 
       var r20Start = Math.max(0, list.length - 20);
-      for (var r = 0; r < list.length; r++) {
-                  var key = aNum + "-" + bPair;
+     for (var r = 0; r < list.length; r++) {
+        var rec = list[r];
+        var row = rec.main || [];
+        var bNum = rec.bonus;
+        var sum = 0;
+
+        for (var k = 0; k < row.length; k++) {
+          var v = row[k];
+          if (v >= 1 && v <= 31) {
+            freq[v] += 1;
+            lastIdx[v] = r;
+            if (r >= r20Start) r20[v] += 1;
+            sum += v;
+          }
+          for (var m = k + 1; m < row.length; m++) {
+            var aNum = row[k] < row[m] ? row[k] : row[m];
+            var bPair = row[k] < row[m] ? row[m] : row[k];
+            var key = aNum + "-" + bPair;
             pairs[key] = (pairs[key] || 0) + 1;
           }
         }
@@ -678,6 +694,7 @@
         }
         if (row.length === 5) sums.push(sum);
       }
+
 
       var gap = [];
       for (var n = 1; n <= 31; n++) {
