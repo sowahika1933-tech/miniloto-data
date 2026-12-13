@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ミニロト 予想ラボ | MINILOTO FORECAST LAB</title>
-  <style>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0b1020">
+　<style>
     :root {
       --bg-main: #070b19;
       --bg-card: #10172f;
@@ -1074,7 +1076,15 @@
     document.getElementById("bRunTest").onclick = function() { runBacktest(); };
 
     updateAllUI();
-    loadRemoteData();
+    loadRemoteData();    
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function() {
+        navigator.serviceWorker.register("./sw.js").catch(function(err) {
+          console.log("SW registration failed:", err);
+        });
+      });
+    }
+
   </script>
 </body>
 </html>
